@@ -1,0 +1,16 @@
+{
+  "mode": "cart",
+  "pollMs": 2500,
+  "discordWebhook": "",
+  "stores": ["https://your-store.example"],
+  "targets": [
+    {
+      "name": "Jordan 4 Bred",
+      "keywords": ["jordan 4", "bred"],
+      "exclude": ["toddler", "infant", "kids"],
+      "sizes": ["10", "10.5", "9.5"],
+      "maxPrice": 230,
+      "maxTotal": 270
+    }
+  ]
+}
