@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sneaker Bot</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f1,#151614);--card:light-dark(#fff,#1f211e);--ink:light-dark(#1b1c1a,#eeefe9);--dim:light-dark(#62655e,#a2a69b);--line:light-dark(#d9dad3,#393c36);--go:light-dark(#17693f,#5fce93);--go-ink:light-dark(#fff,#0c2517);--bad:light-dark(#b3261e,#ff9b92)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 16px 64px}
+header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:1}
+header>div{max-width:760px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+h1{font-size:20px;margin:0}h2{font-size:18px;margin:32px 0 4px}#status{color:var(--dim);flex:1}
+p{margin:0 0 12px;color:var(--dim)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.wide{grid-column:1/-1}
+label{display:block;font-weight:600;font-size:14px}small{color:var(--dim);font-weight:400}
+input,textarea{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;font-weight:400;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 16px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:inherit;cursor:pointer}
+button.go{background:var(--go);color:var(--go-ink);border-color:var(--go)}button.link{border:0;background:none;color:var(--bad);padding:8px 0}
+button:disabled{opacity:.5;cursor:default}:focus-visible{outline:2px solid var(--go);outline-offset:2px}
+.mode{display:flex;gap:10px;font-weight:400;font-size:16px;padding:8px 0;cursor:pointer}.mode input{width:18px;height:18px;margin:3px 0 0;flex:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}#error{color:var(--bad);white-space:pre-line;margin:12px 0}
+#log{max-height:320px;overflow:auto;white-space:pre-line;overflow-wrap:anywhere}#log time{color:var(--dim);margin-right:8px;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style></head><body>
+<header><div><h1>Sneaker Bot</h1><span id="status" role="status">Stopped</span><button class="go" id="toggle">Start</button></div></header>
+<main>
+<div id="error" role="alert"></div>
+<h2 style="margin-top:0">Shoes</h2><p>One pair of each, in the first size on your list that's in stock.</p>
+<div id="shoes"></div><button id="add">Add a shoe</button>
+<h2>Stores</h2><p>One web address per line. The store has to run on Shopify.</p>
+<textarea id="stores" rows="4" aria-label="Stores"></textarea>
+<h2>When your size is in stock</h2>
+<div class="card">
+<label class="mode"><input type="radio" name="mode" value="notify"><span>Just tell me</span></label>
+<label class="mode"><input type="radio" name="mode" value="cart"><span>Open checkout, and I'll press Pay</span></label>
+<label class="mode"><input type="radio" name="mode" value="buy"><span>Buy it for me <small>(spends real money)</small></span></label>
+</div>
+<label>Discord webhook <small>(optional, for alerts on your phone)</small><input id="webhook" autocomplete="off"></label>
+<h2>Get ready</h2><p>Sign in to Shop Pay once so your address and card are filled in at checkout.</p>
+<div class="row"><button id="login">Sign in to Shop Pay</button><button id="check">Test my list</button></div>
+<div id="results" style="margin-top:12px"></div>
+<div id="bought"></div>
+<h2>Activity</h2><div class="card" id="log" tabindex="0">Nothing yet.</div>
+</main>
+<template id="shoe"><div class="card shoe"><div class="grid">
+<label class="wide">Words in the name <small>(comma between each; all must match)</small><input data-f="keywords" placeholder="jordan 4, bred"></label>
+<label class="wide">Skip if the name has <small>(optional)</small><input data-f="exclude" placeholder="toddler, kids"></label>
+<label class="wide">US sizes, favorite first<input data-f="sizes" placeholder="10, 10.5, 9.5"></label>
+<label>Max shoe price<input data-f="maxPrice" type="number" min="1" step="any" placeholder="230"></label>
+<label>Max with tax and shipping<input data-f="maxTotal" type="number" min="1" step="any" placeholder="270"></label>
+</div><button class="link">Remove shoe</button></div></template>
+<script>
+const $=(s)=>document.querySelector(s);let status='stopped',base={},lastLog=0,boughtKey='';
+const el=(tag,text)=>{const e=document.createElement(tag);e.textContent=text;return e};
+const list=(v)=>v.split(',').map((s)=>s.trim()).filter(Boolean);
+async function api(name,body){const r=await fetch('/api/'+name,body===undefined?{}:{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});const j=await r.json();if(!r.ok)throw new Error(j.error);return j}
+async function act(button,fn){$('#error').textContent='';button.disabled=true;try{await fn()}catch(e){$('#error').textContent=e.message;$('#error').scrollIntoView({block:'center'})}button.disabled=false;await refresh()}
+function addShoe(t={}){const n=$('#shoe').content.cloneNode(true).firstElementChild;n.dataset.name=t.name||'';n.dataset.was=(t.keywords||[]).join(', ');for(const i of n.querySelectorAll('[data-f]')){const v=t[i.dataset.f];i.value=Array.isArray(v)?v.join(', '):v??''}n.querySelector('.link').onclick=()=>n.remove();$('#shoes').append(n)}
+function form(){return{...base,mode:$('[name=mode]:checked').value,discordWebhook:$('#webhook').value.trim(),
+stores:$('#stores').value.split('\n').map((s)=>s.trim()).filter(Boolean).map((s)=>/^https?:/.test(s)?s:'https://'+s),
+targets:[...document.querySelectorAll('.shoe')].map((n)=>{const v=(f)=>n.querySelector(`[data-f=${f}]`).value;
+return{name:(n.dataset.was===v('keywords')&&n.dataset.name)||list(v('keywords')).join(' '),keywords:list(v('keywords')),exclude:list(v('exclude')),sizes:list(v('sizes')),maxPrice:Number(v('maxPrice'))||undefined,maxTotal:Number(v('maxTotal'))||undefined}})}}
+async function refresh(){let s;try{s=await api('status')}catch{$('#status').textContent='Not connected. Open Sneaker Bot again.';return}
+status=s.status;$('#status').textContent={running:'Running',stopping:'Stopping…',stopped:'Stopped'}[status];$('#toggle').textContent=status==='stopped'?'Start':'Stop';$('#toggle').disabled=status==='stopping';
+const last=s.logs.at(-1)?.id||0;if(last!==lastLog){lastLog=last;$('#log').replaceChildren(...s.logs.toReversed().map((l)=>{const d=el('div',l.message);d.prepend(el('time',new Date(l.at).toLocaleTimeString()));return d}))}
+const key=JSON.stringify(s.purchases);if(key!==boughtKey){boughtKey=key;const names=Object.keys(s.purchases);$('#bought').replaceChildren(...(names.length?[el('h2','Purchases')]:[]),...names.map((name)=>{const p=s.purchases[name],c=el('div',`${p.title}, size ${p.size}: ${p.status==='bought'?'bought':'may have been bought, check your email'} `);c.className='card';const b=el('button','Allow buying again');b.onclick=()=>act(b,()=>api('rebuy',{name}));c.append(b);return c}))}}
+$('#add').onclick=()=>addShoe();
+$('#login').onclick=(e)=>act(e.target,()=>api('login',{}));
+$('#toggle').onclick=(e)=>act(e.target,async()=>{if(status!=='stopped')return api('stop',{});const f=form();if(f.mode==='buy'&&!confirm('The bot will pay with your real card as soon as your size is in stock. Start?'))return;await api('start',f)});
+$('#check').onclick=(e)=>act(e.target,async()=>{$('#results').textContent='Checking…';try{const{results}=await api('check',form());$('#results').replaceChildren(...results.map((r)=>{const c=el('div','');c.className='card';c.append(el('strong',new URL(r.origin).hostname));if(r.error)c.append(el('div',"Can't watch this store: "+r.error));else for(const t of r.targets)c.append(el('div',`${t.name}: `+(t.inStock.length?'in stock now: '+t.inStock.join('; '):t.listed.length?'listed, but not in your size and price: '+t.listed.join('; '):'not listed right now')));return c}))}catch(err){$('#results').textContent='';throw err}});
+(async()=>{base=await api('config');$('#stores').value=base.stores.join('\n');$('#webhook').value=base.discordWebhook||'';$(`[name=mode][value=${base.mode}]`).checked=true;base.targets.length?base.targets.forEach(addShoe):addShoe();await refresh();setInterval(refresh,1500)})();
+</script></body></html>

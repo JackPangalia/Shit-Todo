@@ -4,22 +4,10 @@ const { load } = require('./config');
 const { Store } = require('./shopify');
 const { findVariants } = require('./match');
 const { Bot } = require('./bot');
+const { makeNotifier } = require('./notify');
 const { openBrowser, checkout } = require('./checkout');
 
 const ROOT = path.join(__dirname, '..');
-
-function makeNotifier(webhook) {
-  return (message) => {
-    console.log(`\x07[${new Date().toLocaleTimeString()}] ${message}`);
-    if (!webhook) return;
-    // Not awaited: an alert must never delay checkout.
-    fetch(webhook, {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ content: message }), signal: AbortSignal.timeout(5000),
-    }).then((r) => { if (!r.ok) console.error(`Discord alert failed: HTTP ${r.status}`); },
-      (e) => console.error(`Discord alert failed: ${e.message}`));
-  };
-}
 
 async function check(config) {
   for (const origin of config.stores) {

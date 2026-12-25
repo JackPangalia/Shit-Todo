@@ -2,22 +2,23 @@
 
 Watches Shopify sneaker stores and gets you to checkout (or all the way through it) the moment your size is live.
 
-## Setup
+## Start it
 
-Run it on your own computer, since it opens a real browser window. Needs Node 20+.
+It runs on your own computer, because it uses your signed-in browser and saved card.
 
-```sh
-npm install
-npx playwright install chromium
-cp config.example.json config.json   # then edit it
-npm run check                        # do the stores work? is anything in stock?
-npm run login                        # sign in to Shop Pay, save address and card
-npm start
-```
+1. Install [Node.js](https://nodejs.org/en/download) (version 20 or newer).
+2. Download this project (green **Code** button, **Download ZIP**) and unzip it.
+3. Double-click **Start Sneaker Bot.command** on a Mac or **Start Sneaker Bot.bat** on Windows.
+   A Mac may block it the first time: go to System Settings > Privacy & Security and choose **Open Anyway**.
+4. Your browser opens the control panel at http://localhost:4747. Add your shoes, sign in to Shop Pay, press **Start**.
 
-To sign in to a particular store: `npm run login -- https://store.example`.
+Keep the computer awake and the window open while it's watching.
+
+Prefer a terminal? `npm install`, `npx playwright install chromium`, then `npm run app`, or edit `config.json` and use `npm run check`, `npm run login` and `npm start`.
 
 ## Config
+
+The control panel saves these to `config.json`.
 
 | Field | Meaning |
 | --- | --- |

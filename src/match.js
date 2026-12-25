@@ -33,4 +33,4 @@ function findVariants(products, target) {
   return hits.sort((a, b) => a.rank - b.rank || a.price - b.price);
 }
 
-module.exports = { findVariants, normalizeSize };
+module.exports = { findVariants, matchesTitle, normalizeSize };

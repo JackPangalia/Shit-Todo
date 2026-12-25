@@ -6,8 +6,8 @@ const { findVariants } = require('./match');
 const MAX_BACKOFF_MS = 5 * 60 * 1000;
 
 class Bot {
-  constructor({ config, stateFile, notify, checkout }) {
-    Object.assign(this, { config, stateFile, notify, checkout });
+  constructor({ config, stateFile, notify, checkout, log = console.error }) {
+    Object.assign(this, { config, stateFile, notify, checkout, log });
     this.stores = config.stores.map((s) => new Store(s));
     this.state = fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile, 'utf8')) : { purchases: {} };
     this.claimed = new Set(); // targets being checked out, or finished, during this run
@@ -35,6 +35,7 @@ class Bot {
     // Claimed before any await, so two stores restocking together can't both buy.
     this.claimed.add(target.name);
     for (const hit of hits) {
+      if (this.signal?.aborted) break;
       const label = `${hit.title} size ${hit.size} @ ${hit.price}`;
       this.notify(`IN STOCK: ${label}\n${store.productUrl(hit)}`);
       let paying = false;
@@ -44,7 +45,11 @@ class Bot {
           buy: this.config.mode === 'buy',
           maxTotal: target.maxTotal,
           // Written before the click: a crash mid-payment must not lead to a second order.
-          onBeforePay: () => { this.record(target, 'unconfirmed', hit); paying = true; },
+          onBeforePay: () => {
+            if (this.signal?.aborted) throw new Error('stopped before paying');
+            this.record(target, 'unconfirmed', hit);
+            paying = true;
+          },
         });
       } catch (err) {
         result = paying
@@ -81,13 +86,16 @@ class Bot {
       } catch (err) {
         failures++;
         delay = err.retryMs ?? Math.min(this.config.pollMs * 2 ** failures, MAX_BACKOFF_MS);
-        console.error(`[${store.origin}] ${err.message}; retrying in ${Math.round(delay / 1000)}s`);
+        this.log(`${store.origin}: ${err.message}; retrying in ${Math.round(delay / 1000)}s`);
       }
       await sleep(delay, null, { signal }).catch(() => {});
     }
   }
 
-  run(signal) { return Promise.all(this.stores.map((s) => this.watch(s, signal))); }
+  run(signal) {
+    this.signal = signal;
+    return Promise.all(this.stores.map((s) => this.watch(s, signal)));
+  }
 }
 
 module.exports = { Bot };

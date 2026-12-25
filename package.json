@@ -4,6 +4,7 @@
   "private": true,
   "description": "Watches Shopify sneaker stores and checks out the moment your size is live",
   "scripts": {
+    "app": "node src/app.js",
     "check": "node src/cli.js check",
     "login": "node src/cli.js login",
     "start": "node src/cli.js run",
